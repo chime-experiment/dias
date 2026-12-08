@@ -1257,11 +1257,11 @@ class FindJumpAnalyzer(chime_analyzer.CHIMEAnalyzer):
         sts = start_datetime.strftime("%Y-%m-%dT%H:%M:%SZ")
         ets = end_datetime.strftime("%Y-%m-%dT%H:%M:%SZ")
 
-        # Query prometheus running on hk-east
+        # Query prometheus running on agogo
         # Note that our definition of start is flipped to prometheus
         prom_query = "sum_over_time(weather_rain[%dh])" % self.rain_window
         http_query = (
-            "http://hk-east:9090/api/v1/query_range?query=%s&start="
+            "http://agogo:9090/api/v1/query_range?query=%s&start="
             "%s&end=%s&step=%dm" % (prom_query, sts, ets, step)
         )
 
