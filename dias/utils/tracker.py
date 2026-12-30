@@ -275,7 +275,7 @@ class Tracker:
                 # file is being written to, do not include in table
                 continue
             with h5py.File(f, "r") as source:
-                file_type = pattern.search(f).group(1)
+                file_type = pattern.search(Path(f).as_posix()).group(1)
                 if not file_type == "chime_flaginput":
                     File.insert(
                         {

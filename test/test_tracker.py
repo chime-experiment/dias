@@ -9,22 +9,16 @@ import pytest
 import numpy as np
 from datetime import datetime
 from pathlib import Path
-import shutil
-import yaml
 
 from dias.utils import Tracker
 
-base_path = os.path.expanduser("~/dias_tmp")
-Path(base_path).mkdir(exist_ok=True)
 
-
-@pytest.fixture(scope="session")
-def staging_dir():
-    """Create staging directory for tests."""
-    staging = Path(os.path.join(base_path, "staging"))
-    staging.mkdir(exist_ok=True)
-    yield staging
-    shutil.rmtree(staging)
+@pytest.fixture
+def staging_dir(tmp_path):
+    """Keep staging files inside this test's temporary directory."""
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    return staging
 
 
 @pytest.fixture()
@@ -62,30 +56,15 @@ def testdata(chimecal_testfolder, chimestack_testfolder):
             open(f"{folder}/.sample_{i+10}.h5.lock", "w").close()
 
 
-@pytest.fixture(scope="function")
-def reset_file_index():
-    """Erase the file tracking index, so each test has a fresh one."""
-    try:
-        Path("{0}/file_index.db".format(base_path)).unlink()
-    except FileNotFoundError:
-        pass
-
-
 @pytest.fixture
-def file_index():
-    """Return the location of the file tracking index from the config."""
-    with open("./conf/dias.conf", "r") as f:
-        dias_conf = yaml.safe_load(f)
-    trackers = dias_conf["trackers"]
-    for t in trackers:
-        if t["name"] == "staging":
-            db_file = t["db_file"]
-    return db_file
+def file_index(tmp_path):
+    """Use a fresh SQLite database without reading the user's config."""
+    return str(tmp_path / "file_index.db")
 
 
-def test_new_files_and_register_done(reset_file_index, testdata, file_index):
+def test_new_files_and_register_done(staging_dir, testdata, file_index):
     """Test new_files and register_done for a single filetype."""
-    client = Tracker("{0}/staging".format(base_path), file_index, write=True)
+    client = Tracker(str(staging_dir), file_index, write=True)
 
     my_todo = client.new_files("test_analyzer_1", filetypes="chimecal_corr")
     assert len(my_todo) == 10
@@ -96,9 +75,9 @@ def test_new_files_and_register_done(reset_file_index, testdata, file_index):
     assert len(my_todo) == 0
 
 
-def test_multiple_filetypes(reset_file_index, testdata, file_index):
+def test_multiple_filetypes(staging_dir, testdata, file_index):
     """Test new_files and a partial register_done for multiple filetypes."""
-    client = Tracker("{0}/staging".format(base_path), file_index, write=True)
+    client = Tracker(str(staging_dir), file_index, write=True)
     my_todo = client.new_files(
         "test_analyzer_2", filetypes=["chimecal_corr", "chimestack_corr"]
     )
@@ -114,9 +93,9 @@ def test_multiple_filetypes(reset_file_index, testdata, file_index):
     assert len(my_todo) == 10
 
 
-def test_time_filter(reset_file_index, testdata, file_index):
+def test_time_filter(staging_dir, testdata, file_index):
     """Test new_files return of files intersecting within a timerange."""
-    client = Tracker("{0}/staging".format(base_path), file_index, write=True)
+    client = Tracker(str(staging_dir), file_index, write=True)
 
     my_todo = client.new_files(
         "test_analyzer_3", filetypes="chimecal_corr", start=1593548300, end=1597551900
@@ -131,12 +110,12 @@ def test_time_filter(reset_file_index, testdata, file_index):
     assert len(my_todo) == 0
 
 
-def test_output_files(reset_file_index, file_index):
+def test_output_files(staging_dir, file_index):
     """Test the tracking of output files."""
-    client = Tracker("{0}/staging".format(base_path), file_index, write=True)
+    client = Tracker(str(staging_dir), file_index, write=True)
 
     for i in range(10):
-        filepath = "{0}/staging/{1}.txt".format(base_path, i)
+        filepath = str(staging_dir / f"{i}.txt")
         with open(filepath, "w") as f:
             f.write("test")
         client.add_output_file(
